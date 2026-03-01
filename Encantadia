@@ -1,0 +1,122 @@
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/liebertsx/Tora-Library/main/src/librarynew"))()
+local tab = library:CreateWindow("Encantadia The Madness 2")
+local RS = game:GetService("ReplicatedStorage")
+local Morphs = RS:WaitForChild("Morphs")
+local CharChange = RS:WaitForChild("CharChange")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local selectedMorph = nil
+local targetPlayer = ""
+
+local function getMorphNames()
+    local names = {"None"}
+    for _, morph in pairs(Morphs:GetChildren()) do
+        table.insert(names, morph.Name)
+    end
+    table.sort(names)
+    return names
+end
+
+local char = tab:AddFolder("Characters")
+char:AddList({
+    text = "Character List",
+    values = getMorphNames(),
+    open = false,
+    callback = function(value) selectedMorph = value end
+})
+
+char:AddButton({
+    text = "Morph",
+    callback = function()
+        if selectedMorph == "None" or selectedMorph == nil then
+            CharChange:FireServer(nil)
+        else
+            local morph = Morphs:FindFirstChild(selectedMorph)
+            if morph then CharChange:FireServer(morph) end
+        end
+    end
+})
+
+char:AddButton({
+    text = "Get All Gem",
+    callback = function()
+        local gemsFolder = LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("Gems")
+        for i = 1, 6 do
+            local gemObj = gemsFolder:FindFirstChild("Gem"..i)
+            if gemObj then gemObj.Visible = true end
+        end
+    end
+})
+
+local mainFolder = tab:AddFolder("Teleport & ESP")
+mainFolder:AddBox({
+    text = "Player Name",
+    callback = function(value) targetPlayer = value end
+})
+
+mainFolder:AddButton({
+    text = "Teleport",
+    callback = function()
+        if targetPlayer == "" then return end
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and (string.find(p.Name:lower(), targetPlayer:lower()) or string.find(p.DisplayName:lower(), targetPlayer:lower())) then
+                local myChar = LocalPlayer.Character
+                local targetChar = p.Character
+                if myChar and targetChar and myChar:FindFirstChild("HumanoidRootPart") and targetChar:FindFirstChild("HumanoidRootPart") then
+                    myChar.HumanoidRootPart.CFrame = targetChar.HumanoidRootPart.CFrame
+                    break
+                end
+            end
+        end
+    end
+})
+
+_G.ESP_Enabled = false
+mainFolder:AddToggle({
+    text = "ESP Toggle",
+    flag = "esp_toggle",
+    callback = function(value) _G.ESP_Enabled = value end
+})
+
+local function CreateESP(p)
+    local function SetupESP()
+        task.spawn(function()
+            local character = p.Character or p.CharacterAdded:Wait()
+            local hrp = character:WaitForChild("HumanoidRootPart", 10)
+            local hum = character:WaitForChild("Humanoid", 10)
+            while p.Character == character and task.wait(0.3) do
+                if not _G.ESP_Enabled then 
+                    if hrp and hrp:FindFirstChild("ESPGui") then hrp.ESPGui:Destroy() end
+                    continue 
+                end
+                if p ~= LocalPlayer and hrp and hum and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local bgui = hrp:FindFirstChild("ESPGui")
+                    if not bgui then
+                        bgui = Instance.new("BillboardGui", hrp)
+                        bgui.Name = "ESPGui"
+                        bgui.AlwaysOnTop = true
+                        bgui.Size = UDim2.new(0, 200, 0, 50)
+                        bgui.ExtentsOffset = Vector3.new(0, 3, 0)
+                        local tl = Instance.new("TextLabel", bgui)
+                        tl.Name = "InfoLabel"
+                        tl.BackgroundTransparency = 1
+                        tl.Size = UDim2.new(1, 0, 1, 0)
+                        tl.TextColor3 = Color3.fromRGB(0, 170, 255)
+                        tl.TextStrokeTransparency = 0
+                        tl.Font = Enum.Font.GothamBold
+                        tl.TextSize = 14
+                    end
+                    local dist = math.floor((LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).Magnitude)
+                    bgui.InfoLabel.Text = p.DisplayName.."\nHP: "..math.floor(hum.Health).."\n["..dist.." Studs]"
+                end
+            end
+        end)
+    end
+    SetupESP()
+    p.CharacterAdded:Connect(SetupESP)
+end
+
+for _, p in pairs(Players:GetPlayers()) do CreateESP(p) end
+Players.PlayerAdded:Connect(function(p) CreateESP(p) end)
+
+library:Init()
